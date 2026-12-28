@@ -206,7 +206,7 @@ jobs:
 
           One-liner install: `curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh` (Windows: `irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex`); scripts verify SHA256. Each archive contains the `probevet` binary (`probevet.exe` on Windows) and the MIT `LICENSE`; every platform ran tests plus smoke checks (version, zh/en help, doctor, run, isolation refusal, MCP) on a native runner before packaging.
 
-          Verify downloads with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`). Binaries are not code-signed: macOS may quarantine the download (clear it with `xattr -d com.apple.quarantine ./probevet`) and Windows SmartScreen may warn on first run. crates.io: not yet published; `cargo build --release` from source also works.
+          Verify downloads with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`). Binaries are not code-signed: macOS may quarantine the download (clear it with `xattr -d com.apple.quarantine ./probevet`) and Windows SmartScreen may warn on first run. Also on crates.io: `cargo install probevet`.
           EOF
           sed -i "s/__TAG__/$TAG/g" release-notes.md
           cat release-notes.md
@@ -236,7 +236,7 @@ jobs:
             cd verify
             ls -la
             sha256sum -c SHA256SUMS.txt
-            ls | grep -vx 'SHA256SUMS.txt' | sort > actual-assets.txt
+            ls | grep -vx -e 'SHA256SUMS.txt' -e 'actual-assets.txt' -e 'listed-assets.txt' | sort > actual-assets.txt
             awk '{print $2}' SHA256SUMS.txt | sort > listed-assets.txt
             diff listed-assets.txt actual-assets.txt
             echo "All release assets verified against SHA256SUMS.txt"
