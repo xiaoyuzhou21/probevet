@@ -1,0 +1,12 @@
+{
+  "name": "probevet-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "probevet desktop app packaging (Tauri CLI only; frontend is plain HTML/CSS/JS in ui/)",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

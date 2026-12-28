@@ -139,12 +139,30 @@ worker 确定性日志 + 洪泛/收集上界 + 隔离分级 fail-closed，跨平
 依赖，可作库、CLI 或 MCP 服务嵌入。需要真隔离请用沙箱；probevet 会在
 Tier 1+ 时明说拒绝，而不是假装。
 
-## 打包 App？
+## 桌面版 App（探针配置 / 运行 / 展示）
 
-故意不做 GUI App：probevet 是给脚本、CI 和 agent 的引擎/CLI；Tauri 壳会
-引入大依赖和「从 GUI 启动任意命令」的攻击面，与零依赖 Tier 0 设计相悖。
-评估见 [docs/app-assessment.md](docs/app-assessment.md)。Release 附离线
-演示页（`probevet-demo.html`，中文默认、可切换 English）。
+不用命令行也能跑探针：桌面版里填一条命令或贴一整批 JSONL 规格，
+超时、输出上限、并行数、全局预算都在界面上，结果逐条展示。
+下载（到 [Releases](https://github.com/xiaoyuzhou21/probevet/releases)
+找 `app-v*` 版本，对照 `SHA256SUMS.txt` 校验）：
+
+| 系统 | 下载这个 | 怎么装 |
+|---|---|---|
+| macOS（Apple Silicon） | `probevet_*_aarch64.dmg` | 打开 dmg，拖进「应用程序」 |
+| macOS（Intel） | `probevet_*_x64.dmg` | 同上 |
+| Windows | `probevet_*_x64-setup.exe`（或 `.msi`） | 双击安装 |
+| Linux（Debian/Ubuntu） | `probevet_*_amd64.deb` | `sudo apt install ./probevet_*.deb` |
+| Linux（其他） | `probevet_*_amd64.AppImage` | `chmod +x` 后双击（能用 deb 就用 deb） |
+
+未签名（没买证书）：macOS 第一次打开右键 App → 打开；Windows
+SmartScreen 点「更多信息 → 仍要运行」。详见 [app/README.md](app/README.md)。
+
+诚实说明：probevet 的主战场仍是脚本、CI 和 agent，CLI 本体保持
+零依赖 Tier 0；桌面版是**可选的** Tauri 壳，执行全部由打包在
+App 里的同一份 probevet CLI 完成（不用 shell、argv 数组直达）。
+它同样**不是沙箱**：探针以你的身份运行。早期「不做 GUI」的评估
+见 [docs/app-assessment.md](docs/app-assessment.md)，其中的攻击面
+提醒对桌面版依然成立——只跑你自己配置的探针。
 
 ## 许可
 

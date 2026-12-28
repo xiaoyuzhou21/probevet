@@ -155,14 +155,33 @@ dependencies, embeddable as a library, CLI, or MCP server. If you need real
 isolation, use a sandbox; probevet will tell you (Tier 1+) rather than
 pretend.
 
-## App?
+## Desktop app (probe configure / run / display)
 
-No GUI app, deliberately: probevet is an engine/CLI for scripts, CI and
-agents; a Tauri shell would add a large dependency and attack surface for
-launching arbitrary commands, against the zero-dependency Tier 0 design.
-Reasoning: [docs/app-assessment.md](docs/app-assessment.md). The Release
-includes an offline demo page (`probevet-demo.html`, Chinese default,
-English toggle) instead.
+Run probes without a terminal: type one command or paste a JSONL
+batch, set timeout / output cap / workers / global budget in the GUI,
+and see per-probe results. Download from
+[Releases](https://github.com/xiaoyuzhou21/probevet/releases)
+(the `app-v*` release; verify against `SHA256SUMS.txt`):
+
+| OS | Download | Install |
+|---|---|---|
+| macOS (Apple Silicon) | `probevet_*_aarch64.dmg` | Open the dmg, drag into Applications |
+| macOS (Intel) | `probevet_*_x64.dmg` | Same |
+| Windows | `probevet_*_x64-setup.exe` (or `.msi`) | Double-click |
+| Linux (Debian/Ubuntu) | `probevet_*_amd64.deb` | `sudo apt install ./probevet_*.deb` |
+| Linux (other) | `probevet_*_amd64.AppImage` | `chmod +x`, then run (prefer deb if you can) |
+
+Unsigned (no certificate bought): on macOS right-click the app →
+Open the first time; on Windows use SmartScreen "More info → Run
+anyway". See [app/README.md](app/README.md).
+
+Honest note: probevet still lives mainly in scripts, CI and agents,
+and the CLI stays zero-dependency Tier 0. The desktop app is an
+**optional** Tauri shell; execution is done by the same probevet CLI
+bundled inside it (no shell, argv arrays only). It is still **not a
+sandbox** — probes run as you. The earlier no-GUI assessment in
+[docs/app-assessment.md](docs/app-assessment.md) still applies to the
+attack surface: only run probes you configured yourself.
 
 ## License
 

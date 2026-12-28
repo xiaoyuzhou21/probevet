@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>probevet · 有界探针运行器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M5 12h4l2-4 3 8 2-4h3"/>
+      </svg>
+    </div>
+    <div>
+      <h1>probevet</h1>
+      <p class="tagline">并行跑外部命令——把所有能挂死你的轴都封上界。</p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <h2>跑单个探针</h2>
+    <p class="hint">超时整组杀掉、输出有上限、不用 shell。探针以你的身份运行——这是有界执行，<strong>不是沙箱</strong>，别拿它跑真正不可信的程序指望隔离。</p>
+    <div class="field">
+      <label for="cmd">命令（程序 + 参数，支持引号）</label>
+      <input id="cmd" type="text" value="git --version" spellcheck="false">
+    </div>
+    <div class="row">
+      <div class="field"><label for="timeout">超时（毫秒）</label>
+        <input id="timeout" type="number" value="3000" min="100" step="100"></div>
+      <div class="field"><label for="cap">输出上限（字节/流）</label>
+        <input id="cap" type="number" value="65536" min="1024" step="1024"></div>
+    </div>
+    <div class="actions">
+      <button id="runBtn" type="button" class="btn primary">运行探针</button>
+      <button id="doctorBtn" type="button" class="btn">能力自检 doctor</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>批量探针（JSONL，每行一个）</h2>
+    <p class="hint">并行跑一整批，结果按输入顺序返回。全局预算耗尽后排队的探针不再启动。</p>
+    <div class="field">
+      <label for="spec">探针规格</label>
+      <textarea id="spec" spellcheck="false">{"id":"git-ver","program":"git","args":["--version"]}
+{"id":"git-help","program":"git","args":["--help"],"timeout_ms":3000,"cap_bytes":8192}</textarea>
+    </div>
+    <div class="row">
+      <div class="field"><label for="workers">并行 worker 数</label>
+        <input id="workers" type="number" value="8" min="1" max="64"></div>
+      <div class="field"><label for="budget">全局预算（毫秒）</label>
+        <input id="budget" type="number" value="60000" min="100" step="1000"></div>
+    </div>
+    <div class="actions">
+      <button id="batchBtn" type="button" class="btn primary">运行批量探针</button>
+      <button id="pickBtn" type="button" class="btn">从文件载入规格…</button>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <section id="reports" aria-label="运行结果"></section>
+
+  <footer class="foot">
+    <p>probevet 是有界执行引擎（Tier 0）：封的是挂死和耗尽，不是文件/网络隔离。命令行与 MCP 见仓库 README。</p>
+    <p class="foot-small">当前构建未做代码签名（没有买证书），第一次打开可能被系统拦一下，打开方法见 app/README.md。</p>
+    <button id="clearBtn" type="button" class="clear" hidden>清空上面的结果</button>
+  </footer>
+</main>
+<script src="main.js"></script>
+</body>
+</html>
