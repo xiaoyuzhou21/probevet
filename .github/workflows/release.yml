@@ -1,0 +1,244 @@
+name: Release
+
+# Tag push (v*) builds and publishes that tag. workflow_dispatch can be run
+# from main to (re)build and attach assets to an already-existing tag
+# without a version bump. The build always checks out the tag itself, so
+# binaries match tagged source.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build assets for (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x86_64
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bin: probevet
+          - label: linux-arm64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            bin: probevet
+          - label: macos-arm64
+            os: macos-15
+            target: aarch64-apple-darwin
+            bin: probevet
+          - label: macos-x86_64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            bin: probevet
+          - label: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: probevet.exe
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      LABEL: ${{ matrix.label }}
+      TARGET: ${{ matrix.target }}
+      BIN: ${{ matrix.bin }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Validate tag matches Cargo.toml version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(grep -m1 '^version = ' Cargo.toml | sed -E 's/version = "(.*)"/\1/')"
+          echo "tag=$TAG cargo_version=$version"
+          test "$TAG" = "v$version"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Test (${{ matrix.label }})
+        shell: bash
+        run: cargo test --locked --target "$TARGET"
+      - name: Build release (${{ matrix.label }})
+        shell: bash
+        run: cargo build --release --locked --target "$TARGET"
+      - name: Smoke (${{ matrix.label }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="target/$TARGET/release/$BIN"
+          "$bin" --version
+          test "$("$bin" --version)" = "probevet ${TAG#v}"
+          "$bin" --lang zh --help | grep -q "用法"
+          "$bin" --lang en --help | grep -q "Usage"
+          "$bin" doctor --json | grep -q '"supported_isolation":"tier0"'
+          "$bin" run -- "$bin" --version
+          set +e
+          "$bin" run --require-tier 1 -- "$bin" --version
+          code=$?
+          set -e
+          test "$code" -eq 125
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | "$bin" mcp | grep -q probevet
+      - name: Stage package
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="probevet-$TAG-$LABEL"
+          mkdir -p dist "$stage"
+          cp "target/$TARGET/release/$BIN" "$stage/"
+          cp LICENSE "$stage/"
+          ls -la "$stage"
+      - name: Archive (tar.gz)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -czf "dist/probevet-$TAG-$LABEL.tar.gz" "probevet-$TAG-$LABEL"
+          tar -tzf "dist/probevet-$TAG-$LABEL.tar.gz"
+          ls -la dist
+      - name: Archive (zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Compress-Archive -Path "probevet-$env:TAG-$env:LABEL" -DestinationPath "dist/probevet-$env:TAG-$env:LABEL.zip" -Force
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish release assets
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Assemble, checksum, upload and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la dist
+          archives=(
+            "probevet-$TAG-linux-x86_64.tar.gz"
+            "probevet-$TAG-linux-arm64.tar.gz"
+            "probevet-$TAG-macos-arm64.tar.gz"
+            "probevet-$TAG-macos-x86_64.tar.gz"
+            "probevet-$TAG-windows-x86_64.zip"
+          )
+          for archive in "${archives[@]}"; do
+            test -s "dist/$archive"
+          done
+          cp demo/index.html dist/probevet-demo.html
+          test -s dist/probevet-demo.html
+
+          # SHA256SUMS.txt covers every downloadable asset except itself.
+          (
+            cd dist
+            sha256sum "${archives[@]}" probevet-demo.html > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          cat > release-notes.md <<'EOF'
+          有界探针执行引擎：并行跑外部命令，超时/进程组 kill/输出上限+洪泛预算/有界收集/全局预算/确定性日志，零依赖 Rust，CLI+库+MCP。Tier0 有界执行，不是沙箱（无文件/网络隔离）；要求 Tier1+ 隔离会拒绝启动，绝不静默降级。中文界面默认，`--lang en` 切换，locale 明确为 en 时自动英文；离线演示页中文默认、可切换 English。
+
+          实测（共享 VM、配对中位、假 CLI 睡眠 10–30ms）：50 CLI 档 14.3–14.8×、200 CLI 档 10.8–13.6×、快/挂混合档 10.5–11.9×（16 workers 对串行，日志逐字节相等）。口径见仓库 BENCH.md。
+
+          ## 下载
+
+          | 平台 | 资产 |
+          | --- | --- |
+          | Linux x86_64 | `probevet-__TAG__-linux-x86_64.tar.gz` |
+          | Linux arm64 | `probevet-__TAG__-linux-arm64.tar.gz` |
+          | macOS arm64（Apple Silicon） | `probevet-__TAG__-macos-arm64.tar.gz` |
+          | macOS x86_64（Intel） | `probevet-__TAG__-macos-x86_64.tar.gz` |
+          | Windows x86_64 | `probevet-__TAG__-windows-x86_64.zip`（含 `probevet.exe`） |
+          | 离线演示页 | `probevet-demo.html`（中文默认，English 切换） |
+          | 校验和 | `SHA256SUMS.txt`（覆盖以上全部资产） |
+
+          一键安装：`curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh`（Windows：`irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex`），脚本校验 SHA256。每个压缩包含 `probevet` 二进制（Windows 为 `probevet.exe`）与 MIT `LICENSE`；每个平台都在原生 runner 上跑完测试与冒烟（版本/中英 help/doctor/run/隔离拒绝/MCP）后才打包。
+
+          在下载目录运行 `sha256sum -c SHA256SUMS.txt` 校验（macOS：`shasum -a 256 -c SHA256SUMS.txt`）。二进制未做代码签名：macOS 可能隔离下载文件（Gatekeeper 拦截时用 `xattr -d com.apple.quarantine ./probevet` 清除），Windows SmartScreen 首次运行可能警告。crates.io 尚未发布；也可从源码 `cargo build --release` 构建。
+
+          ---
+
+          ## English
+
+          Bounded probe execution engine: run external commands in parallel with timeout, process-group kill, output caps + flood budget, bounded collect, global budget and a deterministic log. Zero-dependency Rust, CLI + library + MCP. Tier 0 bounded execution, not a sandbox (no filesystem/network isolation); requiring Tier 1+ refuses to spawn, never a silent downgrade. Chinese interface by default, `--lang en` switches, English auto-selected when the locale clearly says en; the offline demo page defaults to Chinese with an English toggle.
+
+          Measured (shared VM, paired medians, fake CLIs sleeping 10–30 ms): 14.3–14.8x at 50 CLIs, 10.8–13.6x at 200 CLIs, 10.5–11.9x mixed fast/hang (16 workers vs serial, byte-identical logs). Method in BENCH.md.
+
+          ## Downloads
+
+          | Platform | Asset |
+          | --- | --- |
+          | Linux x86_64 | `probevet-__TAG__-linux-x86_64.tar.gz` |
+          | Linux arm64 | `probevet-__TAG__-linux-arm64.tar.gz` |
+          | macOS arm64 (Apple Silicon) | `probevet-__TAG__-macos-arm64.tar.gz` |
+          | macOS x86_64 (Intel) | `probevet-__TAG__-macos-x86_64.tar.gz` |
+          | Windows x86_64 | `probevet-__TAG__-windows-x86_64.zip` (contains `probevet.exe`) |
+          | Offline demo page | `probevet-demo.html` (Chinese default, English toggle) |
+          | Checksums | `SHA256SUMS.txt` (covers all assets above) |
+
+          One-liner install: `curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh` (Windows: `irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex`); scripts verify SHA256. Each archive contains the `probevet` binary (`probevet.exe` on Windows) and the MIT `LICENSE`; every platform ran tests plus smoke checks (version, zh/en help, doctor, run, isolation refusal, MCP) on a native runner before packaging.
+
+          Verify downloads with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`). Binaries are not code-signed: macOS may quarantine the download (clear it with `xattr -d com.apple.quarantine ./probevet`) and Windows SmartScreen may warn on first run. crates.io: not yet published; `cargo build --release` from source also works.
+          EOF
+          sed -i "s/__TAG__/$TAG/g" release-notes.md
+          cat release-notes.md
+
+          upload_files=()
+          for archive in "${archives[@]}"; do
+            upload_files+=("dist/$archive")
+          done
+          upload_files+=("dist/SHA256SUMS.txt" "dist/probevet-demo.html")
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${upload_files[@]}"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "probevet $TAG — 有界探针执行引擎 | bounded probe execution engine" \
+              --notes-file release-notes.md
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "probevet $TAG — 有界探针执行引擎 | bounded probe execution engine" \
+              --notes-file release-notes.md \
+              "${upload_files[@]}"
+          fi
+
+          # Verify against what GitHub actually serves now.
+          rm -rf verify && mkdir verify
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir verify --clobber
+          (
+            cd verify
+            ls -la
+            sha256sum -c SHA256SUMS.txt
+            ls | grep -vx 'SHA256SUMS.txt' | sort > actual-assets.txt
+            awk '{print $2}' SHA256SUMS.txt | sort > listed-assets.txt
+            diff listed-assets.txt actual-assets.txt
+            echo "All release assets verified against SHA256SUMS.txt"
+          )
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"

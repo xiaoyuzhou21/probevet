@@ -1,0 +1,3 @@
+{"id":"git-version","program":"git","args":["--version"],"timeout_ms":3000}
+{"id":"git-help","program":"git","args":["--help"],"timeout_ms":3000,"cap_bytes":65536}
+{"id":"probevet-version","program":"probevet","args":["--version"],"timeout_ms":3000}

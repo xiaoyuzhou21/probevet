@@ -1,0 +1,42 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=./target/release/probevet
+          [ -f "$bin.exe" ] && bin="$bin.exe"
+          "$bin" --version
+          "$bin" --lang zh --help | grep -q "用法"
+          "$bin" --lang en --help | grep -q "Usage"
+          "$bin" doctor --json | grep -q '"supported_isolation":"tier0"'
+          "$bin" run -- "$bin" --version
+          set +e
+          "$bin" run --require-tier 1 -- "$bin" --version
+          code=$?
+          set -e
+          test "$code" -eq 125
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | "$bin" mcp | grep -q probevet

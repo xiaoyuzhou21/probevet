@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>probevet — 有界探针执行引擎</title>
+<style>
+  body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;line-height:1.65;color:#1a1a1a;background:#fff}
+  @media (prefers-color-scheme:dark){body{background:#14161a;color:#e8e8e8}code,pre{background:#22262e!important}}
+  code,pre{background:#f2f3f5;border-radius:6px}
+  code{padding:.1em .35em} pre{padding:1rem;overflow-x:auto}
+  table{border-collapse:collapse;width:100%} td,th{border:1px solid #8884;padding:.45rem .6rem;text-align:left}
+  .warn{border-left:4px solid #d97706;padding:.6rem 1rem;background:#d9770614}
+  button{cursor:pointer;padding:.35rem .9rem;border-radius:999px;border:1px solid #8886;background:transparent;color:inherit}
+  .en{display:none} body.show-en .en{display:block} body.show-en .zh{display:none}
+</style>
+</head>
+<body>
+<button onclick="document.body.classList.toggle('show-en')">中文 / English</button>
+
+<div class="zh">
+<h1>probevet — 有界探针执行引擎</h1>
+<p><strong>并行跑外部命令，把所有能挂死你的轴都封上界。</strong>
+约 561 KiB · 零依赖 Rust · CLI + 库 + MCP · Linux/macOS/Windows · MIT</p>
+<ul>
+<li><strong>超时 + 进程组 kill</strong>：每探针独立 deadline，Unix 独立进程组先冻结再整组杀。</li>
+<li><strong>输出上限 + 洪泛预算</strong>：超限排水计数，洪泛过预算以 output-limit 终止。</li>
+<li><strong>有界收集</strong>：后代占管道只等一小段宽限，带部分输出返回并标记，永不挂死。</li>
+<li><strong>全局预算</strong>：整批 deadline，排队计入，耗尽不再启动。</li>
+<li><strong>确定性日志</strong>：输入序、无耗时信息，任意 worker 数逐字节相同。</li>
+<li><strong>隔离分级 fail-closed</strong>：只有 Tier0；要求 Tier1+ 拒绝启动，绝不静默降级。</li>
+</ul>
+<p class="warn"><strong>不是沙箱。</strong>无文件/网络/系统调用隔离，探针以你的 uid 运行；
+setsid 逃逸的后代可能继续运行（引擎保证按时返回，不保证清理）。</p>
+<h2>实测（共享 VM，配对中位）</h2>
+<table>
+<tr><th>场景</th><th>串行</th><th>并行 16w</th><th>加速</th></tr>
+<tr><td>50 CLI × help+version</td><td>2182–2245 ms</td><td>152 ms</td><td>14.3–14.8×</td></tr>
+<tr><td>200 CLI × help+version</td><td>9039–9239 ms</td><td>663–854 ms</td><td>10.8–13.6×</td></tr>
+<tr><td>100 快 + 10 挂死</td><td>5269–5280 ms</td><td>443–503 ms</td><td>10.5–11.9×</td></tr>
+</table>
+<p>假 CLI 睡眠 10–30ms 的等待型场景；CPU 型探针受核数限制。口径见仓库 BENCH.md。</p>
+<h2>安装</h2>
+<pre>curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh
+# Windows PowerShell:
+irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex</pre>
+<p>让 AI 装：把仓库 llms.txt 的一句话发给你的 AI agent。装完运行
+<code>probevet --version</code> 与 <code>probevet doctor</code> 验证。</p>
+<h2>用法</h2>
+<pre>probevet run --timeout-ms 3000 -- git --version
+probevet batch probes.jsonl --workers 16 --global-budget-ms 60000
+probevet doctor
+probevet mcp</pre>
+<p>中文界面默认，<code>--lang en</code> 切换。仓库：
+<a href="https://github.com/xiaoyuzhou21/probevet">github.com/xiaoyuzhou21/probevet</a></p>
+</div>
+
+<div class="en">
+<h1>probevet — bounded probe execution engine</h1>
+<p><strong>Run external commands in parallel, with every bound that keeps them from hanging you.</strong>
+~561 KiB · zero-dependency Rust · CLI + library + MCP · Linux/macOS/Windows · MIT</p>
+<ul>
+<li><strong>Timeout + process-group kill</strong>: per-probe deadline; Unix process group frozen, then killed.</li>
+<li><strong>Output caps + flood budget</strong>: drained and counted past the cap; flooding terminates as output-limit.</li>
+<li><strong>Bounded collect</strong>: a pipe-holding descendant costs only a short grace; partial output is flagged, never a hang.</li>
+<li><strong>Global budget</strong>: whole-batch deadline, queue wait counts, nothing spawns past it.</li>
+<li><strong>Deterministic log</strong>: input order, no timing data, byte-identical at any worker count.</li>
+<li><strong>Fail-closed tiers</strong>: Tier 0 only; requiring Tier 1+ refuses to spawn, never silently downgrades.</li>
+</ul>
+<p class="warn"><strong>Not a sandbox.</strong> No filesystem/network/syscall isolation; probes run as your uid;
+a setsid escapee may keep running (timely return is guaranteed, cleanup is not).</p>
+<h2>Measured (shared VM, paired medians)</h2>
+<table>
+<tr><th>Scenario</th><th>Serial</th><th>Parallel 16w</th><th>Speedup</th></tr>
+<tr><td>50 CLIs × help+version</td><td>2182–2245 ms</td><td>152 ms</td><td>14.3–14.8×</td></tr>
+<tr><td>200 CLIs × help+version</td><td>9039–9239 ms</td><td>663–854 ms</td><td>10.8–13.6×</td></tr>
+<tr><td>100 fast + 10 hanging</td><td>5269–5280 ms</td><td>443–503 ms</td><td>10.5–11.9×</td></tr>
+</table>
+<p>Wait-dominated fake CLIs sleeping 10–30 ms; CPU-bound probes scale with cores. Method in BENCH.md.</p>
+<h2>Install</h2>
+<pre>curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh
+# Windows PowerShell:
+irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex</pre>
+<p>Or paste the one-sentence AI install instruction from the repo's llms.txt.
+Verify with <code>probevet --version</code> and <code>probevet doctor</code>.</p>
+<h2>Usage</h2>
+<pre>probevet run --timeout-ms 3000 -- git --version
+probevet batch probes.jsonl --workers 16 --global-budget-ms 60000
+probevet doctor
+probevet mcp</pre>
+<p>Chinese interface by default; <code>--lang en</code> switches. Repo:
+<a href="https://github.com/xiaoyuzhou21/probevet">github.com/xiaoyuzhou21/probevet</a></p>
+</div>
+</body>
+</html>

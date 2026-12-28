@@ -1,0 +1,27 @@
+# probevet
+
+> Agent-readable install instructions. Bounded probe execution engine:
+> run external commands in parallel with timeout, process-group kill,
+> output caps, global budget, deterministic log. Tier0, not a sandbox.
+> 中文：有界探针执行引擎，安全并行跑外部命令；Tier0 有界执行，不是沙箱。
+
+## Install for a human on this machine
+
+- macOS/Linux: `curl -fsSL https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.sh | sh`
+  (detects OS/arch, downloads latest Release asset from
+  https://github.com/xiaoyuzhou21/probevet/releases, verifies SHA256
+  against SHA256SUMS.txt, installs to ~/.local/bin, prints version)
+- Windows PowerShell: `irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | iex`
+  (installs to %LOCALAPPDATA%\Programs\probevet, adds user PATH)
+- Manual: download the asset matching the OS/arch from the latest
+  Release, verify SHA256SUMS.txt, unpack, put the `probevet` binary on PATH.
+- Verify: `probevet --version` exits 0 and `probevet doctor` reports
+  supported_isolation tier0.
+- If the platform has no prebuilt binary, say so plainly and link the
+  Releases page; do not claim success. Building from source needs Rust:
+  `cargo build --release` in a clone of the repo.
+- Use: `probevet run --timeout-ms 3000 -- <program> [args...]`,
+  `probevet batch specs.jsonl --workers 16 --global-budget-ms 60000`,
+  `probevet mcp` for MCP stdio (probe_run/probe_batch/probe_doctor).
+  Chinese interface by default; `--lang en` for English.
+- Docs: README.md (English), README.zh-CN.md (简体中文), SECURITY.md.

@@ -1,0 +1,32 @@
+[package]
+name = "probevet"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+description = "Bounded probe execution engine: run external commands in parallel with timeout, process-group kill, output caps, global budget and a deterministic log. Tier0 bounded execution, not a sandbox; higher isolation tiers fail closed."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/xiaoyuzhou21/probevet"
+keywords = ["cli", "agent", "process", "timeout", "probe"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "probevet"
+path = "src/main.rs"
+
+[lib]
+name = "probevet"
+path = "src/lib.rs"
+
+# Zero external dependencies by design: std only. The only unsafe code is a
+# small audited Unix FFI shim (kill/getpgrp/fcntl) in src/lib.rs.
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+# unwind, not abort: a worker panic must not kill the batch and orphan
+# in-flight probes.
+panic = "unwind"
