@@ -98,10 +98,12 @@ irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | i
 
 > 帮我安装 probevet：按 https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/llms.txt 操作，装完运行 `probevet --version` 和 `probevet doctor` 验证。
 
-作 Rust 库使用（git 依赖；尚未发布 crates.io）：
+也可用 Cargo 安装：`cargo install probevet`（[crates.io](https://crates.io/crates/probevet)）。
+
+作 Rust 库使用：
 
 ```toml
-probevet = { git = "https://github.com/xiaoyuzhou21/probevet" }
+probevet = "0.1"
 ```
 
 ```rust

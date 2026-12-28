@@ -108,10 +108,12 @@ irm https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/install.ps1 | i
 
 > Install probevet for me: follow https://raw.githubusercontent.com/xiaoyuzhou21/probevet/main/llms.txt , then run `probevet --version` and `probevet doctor` to verify.
 
-As a Rust library (git dependency; not on crates.io yet):
+Or with Cargo: `cargo install probevet` ([crates.io](https://crates.io/crates/probevet)).
+
+As a Rust library:
 
 ```toml
-probevet = { git = "https://github.com/xiaoyuzhou21/probevet" }
+probevet = "0.1"
 ```
 
 ```rust
