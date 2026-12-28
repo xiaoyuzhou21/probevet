@@ -166,3 +166,8 @@ English toggle) instead.
 
 MIT. Binaries are not code-signed: macOS may quarantine downloads
 (`xattr -d com.apple.quarantine ./probevet`), Windows SmartScreen may warn.
+
+## MCP Registry
+
+- MCP Registry name: `mcp-name: io.github.xiaoyuzhou21/probevet`
+- 作为 MCP 服务器运行 / Run as an MCP server (stdio): `probevet mcp`

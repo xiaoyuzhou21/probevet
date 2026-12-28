@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xiaoyuzhou21/probevet",
+  "title": "probevet",
+  "description": "Bounded probe execution: parallel commands with timeout, output caps and budget.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/xiaoyuzhou21/probevet",
+    "source": "github",
+    "id": "1514408141"
+  },
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "probevet",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
